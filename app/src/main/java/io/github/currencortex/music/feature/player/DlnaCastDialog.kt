@@ -131,8 +131,8 @@ import kotlin.math.roundToInt
 
     // The phone queue may have moved on while the renderer kept playing its own track.
     val cast = state.song
-    if (currentSong != null && !state.loading && (cast?.id != currentSong.id || cast?.musicSource != currentSong.musicSource ||
-            cast?.privateIdentity != currentSong.privateIdentity))
+    if (currentSong != null && !state.loading && (cast?.id != currentSong.id || cast.musicSource != currentSong.musicSource ||
+            cast.privateIdentity != currentSong.privateIdentity))
         MusicDestinationRow(title = "投送当前歌曲",
             summary = "${currentSong.name}${if (currentSong.artists.isNotBlank()) " · ${currentSong.artists}" else ""}",
             onClick = { scope.launch { controller.castTo(renderer, currentSong) } },
