@@ -24,7 +24,12 @@ import kotlinx.coroutines.launch
     val playback by vm.state.collectAsStateWithLifecycle()
     val cast by vm.container.dlnaCast.state.collectAsStateWithLifecycle()
     val device = cast.connected ?: return "DLNA 音箱、电视与播放器"
-    return "${device.displayName}${if (playback.mode == PlayerMode.CAST) " · 正在投送" else " · 已连接"}"
+    val state = when {
+        playback.mode != PlayerMode.CAST -> "已连接"
+        cast.reconnecting -> "重连中"
+        else -> "正在投送"
+    }
+    return "${device.displayName} · $state"
 }
 
 /**
@@ -87,9 +92,11 @@ import kotlinx.coroutines.launch
     val secondary = COUITheme.colorScheme.labelSecondaryVariant
     Text(renderer.displayName, fontSize = 16.sp, color = COUITheme.colorScheme.labelPrimary, maxLines = 2)
     when {
+        state.reconnecting -> Text("连接中断，正在自动重连…", fontSize = 13.sp, color = secondary)
         state.loading -> Text("正在连接并投送…", fontSize = 13.sp, color = secondary)
         state.error != null -> Text(state.error.orEmpty(), fontSize = 13.sp, color = COUITheme.colorScheme.error)
         state.playing -> Text("正在播放", fontSize = 13.sp, color = secondary)
+        state.ended -> Text("播放结束", fontSize = 13.sp, color = secondary)
         else -> Text("已暂停", fontSize = 13.sp, color = secondary)
     }
     (state.song ?: currentSong)?.let { Text("${it.name} · ${it.artists}", fontSize = 13.sp, color = secondary, maxLines = 2) }

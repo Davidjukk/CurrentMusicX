@@ -784,7 +784,7 @@ class AppContainer(context: Context, storageNamespace: String = "", externalPlay
     }
     /** Binds a cast session to the player transport so the player screen drives DLNA playback. */
     val dlnaSession by lazy {
-        io.github.currencortex.music.core.dlna.DlnaCastSession(playerController, playerScope, dlnaCast) { message ->
+        io.github.currencortex.music.core.dlna.DlnaCastSession(playerController, playerScope, dlnaCast, canSkip = autoSkip::skips) { message ->
             errorNotices.showMessage(message, longDuration = true)
         }
     }

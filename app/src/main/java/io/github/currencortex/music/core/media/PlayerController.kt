@@ -49,7 +49,8 @@ class PlayerController(private val context: Context, override val queue: Playbac
         ++transportGeneration; commandIntent = null
         beforeExternal = saved; external = controls
         state.value = state.value.copy(mode = mode, playing = false, playRequested = false, resolving = false, loading = false,
-            canControlPlayback = mode != PlayerMode.ROOM, audioInfo = null, bufferedPositionMs = 0, audioFullyCached = false, listenTogether = null)
+            reconnecting = false, canControlPlayback = mode != PlayerMode.ROOM, audioInfo = null, bufferedPositionMs = 0,
+            audioFullyCached = false, listenTogether = null)
         // Quiesce local playback before joining a room, including pending source resolution.
         try { connect().sendCustomCommand(SessionCommand(MusicService.QUIESCE, Bundle.EMPTY), Bundle.EMPTY).await() }
         catch (e: Exception) { endExternal(controls); throw e }
@@ -136,7 +137,7 @@ class PlayerController(private val context: Context, override val queue: Playbac
         val matches = player.currentMediaItem?.mediaId == queue.state.value.current?.id?.toString()
         val old = state.value
         val next = old.copy(song = queue.state.value.current, playing = player.isPlaying && commandIntent != false,
-            playbackSpeed = player.playbackParameters.speed,
+            playbackSpeed = player.playbackParameters.speed, reconnecting = false,
             audioInfo = if (matches && !old.resolving && old.mode == PlayerMode.LOCAL)
                 AudioStreamInfo.decode(player.currentMediaItem?.mediaMetadata?.extras?.getString("cm.audio.info")) else null,
             playRequested = commandIntent ?: if (state.value.resolving) state.value.playRequested else player.playWhenReady,
@@ -157,13 +158,15 @@ class PlayerController(private val context: Context, override val queue: Playbac
      * Mirrors the transport state of an active [PlayerMode.CAST] session into the shared state so the
      * player screen's progress, play/pause and status line follow the renderer.
      */
-    internal fun castPlayback(song: Song?, playing: Boolean, loading: Boolean, positionMs: Long, durationMs: Long, error: String?) {
+    internal fun castPlayback(song: Song?, playing: Boolean, loading: Boolean, positionMs: Long, durationMs: Long, error: String?,
+                              reconnecting: Boolean = false) {
         if (state.value.mode != PlayerMode.CAST) return
         val old = state.value
         val nextSong = song ?: old.song
         val next = old.copy(song = nextSong, playing = playing, playRequested = playing,
             loading = loading, resolving = false, positionMs = positionMs.coerceAtLeast(0),
             durationMs = durationMs.takeIf { it > 0 } ?: nextSong?.durationMs ?: 0, error = error,
+            reconnecting = reconnecting && error == null,
             audioInfo = null, bufferedPositionMs = 0, audioFullyCached = false)
         state.value = next.copy(anchorRealtimeMs = if (playing || old.song?.id != next.song?.id ||
             old.positionMs != next.positionMs || old.playing != next.playing || old.loading != next.loading ||

@@ -73,10 +73,11 @@ internal val LocalPlayerArtworkRotation = staticCompositionLocalOf<State<Float>?
 private data class MiniTransport(
     val song: Song?, val mode: PlayerMode, val canControlPlayback: Boolean,
     val playing: Boolean, val loading: Boolean, val showPause: Boolean, val listenTogether: ListenTogetherPair?,
+    val reconnecting: Boolean,
 )
 
 private fun PlayerState.miniTransport() =
-    MiniTransport(song, mode, canControlPlayback, playing, loading || resolving, showPause, listenTogether)
+    MiniTransport(song, mode, canControlPlayback, playing, loading || resolving, showPause, listenTogether, reconnecting)
 
 /** One low-frequency playback subscription and one angle for mini, full and moving artwork. */
 @Composable internal fun rememberPlayerArtworkRotation(vm: PlayerViewModel): State<Float> {
@@ -157,7 +158,7 @@ private fun PlayerState.miniTransport() =
     var dragged by remember { mutableFloatStateOf(0f) }
     val subtitle = when (state.mode) {
         PlayerMode.ROOM -> if (pair != null) "双人一起听" else if (state.canControlPlayback) "房间控制" else "跟随房间"
-        PlayerMode.CAST -> "DLNA 投送中"
+        PlayerMode.CAST -> if (state.reconnecting) "DLNA 重连中…" else "DLNA 投送中"
         else -> song?.artists.orEmpty()
     }
     val surface = LocalMusicGlassSurface.current

@@ -23,6 +23,8 @@ data class ListenTogetherPair(val participants: List<ListenTogetherParticipant>)
 data class PlayerState(val song: Song? = null, val playing: Boolean = false, val loading: Boolean = false,
                        val resolving: Boolean = false,
                        val positionMs: Long = 0, val durationMs: Long = 0, val error: String? = null,
+                       /** DLNA cast lost its control connection and is auto-reconnecting; shown as status, not an error toast. */
+                       val reconnecting: Boolean = false,
                        val mode: PlayerMode = PlayerMode.LOCAL,
                        val canControlPlayback: Boolean = true, val playRequested: Boolean = false,
                        val playbackSpeed: Float = 1f, val bufferedPositionMs: Long = 0,

@@ -117,6 +117,7 @@ internal val PlayerSeekVisuals = SemanticsPropertyKey<PlayerSeekVisual>("PlayerS
                 state.error != null -> state.error
                 actions.error != null -> actions.error
                 !state.canControlPlayback -> "播放由房主或管理员控制"
+                state.reconnecting -> "连接中断，正在自动重连…"
                 state.resolving -> "正在加载音源…"
                 state.loading -> "正在准备播放…"
                 else -> sourceSummary

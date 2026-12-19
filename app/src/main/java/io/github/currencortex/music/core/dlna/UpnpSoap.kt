@@ -1,14 +1,19 @@
 package io.github.currencortex.music.core.dlna
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.w3c.dom.Node
 import java.io.IOException
 import java.util.Locale
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /** Playback position reported by AVTransport.GetPositionInfo; both values are 0 when unknown. */
 data class DlnaPlaybackPosition(val positionMs: Long, val durationMs: Long)
@@ -103,8 +108,15 @@ object UpnpTime {
 
 /**
  * Minimal UPnP SOAP client. Intentionally free of Android imports so it can be exercised by JVM unit tests.
+ *
+ * Transport failures (connect refused/timeout, dropped socket) are retried a couple of times with a
+ * short backoff before surfacing, so a brief Wi‑Fi hiccup never tears down an active cast.
  */
-class UpnpSoapClient(private val client: OkHttpClient) {
+class UpnpSoapClient(
+    private val client: OkHttpClient,
+    private val maxRetries: Int = DEFAULT_MAX_RETRIES,
+    private val retryDelayMs: (attempt: Int) -> Long = { attempt -> 400L * (1L shl attempt.coerceIn(0, 3)) },
+) {
 
     /**
      * Invoke [action] on [serviceType] at [controlUrl]. Returns the response arguments keyed by their
@@ -115,7 +127,7 @@ class UpnpSoapClient(private val client: OkHttpClient) {
         serviceType: String,
         action: String,
         arguments: List<Pair<String, String>> = emptyList(),
-    ): Map<String, String> = withContext(Dispatchers.IO) {
+    ): Map<String, String> {
         val request = try {
             Request.Builder()
                 .url(controlUrl)
@@ -127,23 +139,53 @@ class UpnpSoapClient(private val client: OkHttpClient) {
         } catch (e: IllegalArgumentException) {
             throw DlnaException("播放设备的控制地址无效")
         }
-        try {
-            client.newCall(request).execute().use { response ->
-                // OkHttp 4 exposes the body as nullable; an absent body is treated as empty.
-                val text = response.body?.string().orEmpty()
-                if (response.isSuccessful) {
-                    SoapMessages.parseResponse(text)
-                } else {
-                    // UPnP devices send SOAP faults with HTTP 500; keep the UPnP error code when present.
-                    throw SoapMessages.parseFault(text) ?: DlnaException("设备返回错误 HTTP ${response.code}")
+        var lastError: IOException? = null
+        val attempts = maxRetries.coerceAtLeast(0) + 1
+        for (attempt in 0 until attempts) {
+            try {
+                val (code, text) = execute(request)
+                if (code in 200..299) return SoapMessages.parseResponse(text)
+                // UPnP devices send SOAP faults with HTTP 500; keep the UPnP error code when present.
+                val fault = SoapMessages.parseFault(text)
+                if (fault != null) {
+                    // 501 Action Failed is often transient (device busy switching tracks).
+                    if (fault.errorCode == 501) {
+                        throw DlnaException(fault.message.orEmpty(), fault.errorCode, transient = true, cause = fault)
+                    }
+                    throw fault
                 }
+                throw DlnaException("设备返回错误 HTTP $code", transient = code >= 500)
+            } catch (e: IOException) {
+                lastError = e
+                if (attempt + 1 < attempts) delay(retryDelayMs(attempt))
             }
-        } catch (e: IOException) {
-            throw DlnaException("无法连接播放设备：${e.message}")
         }
+        throw DlnaException(CONNECT_FAILED_MESSAGE, transient = true, cause = lastError)
+    }
+
+    /** One cancellable HTTP round-trip; cancellation aborts the in-flight socket instead of waiting for a timeout. */
+    private suspend fun execute(request: Request): Pair<Int, String> = suspendCancellableCoroutine { continuation ->
+        val call = client.newCall(request)
+        continuation.invokeOnCancellation { runCatching { call.cancel() } }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (continuation.isActive) continuation.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val result = runCatching { response.use { it.code to it.body?.string().orEmpty() } }
+                if (!continuation.isActive) return
+                result.fold(
+                    onSuccess = { continuation.resume(it) },
+                    onFailure = { continuation.resumeWithException(it as? IOException ?: IOException(it)) },
+                )
+            }
+        })
     }
 
     private companion object {
+        const val DEFAULT_MAX_RETRIES = 2
+        const val CONNECT_FAILED_MESSAGE = "无法连接播放设备，请确认设备已开机并与手机处于同一 Wi‑Fi"
         val XML_MEDIA_TYPE = "text/xml; charset=utf-8".toMediaType()
     }
 }
