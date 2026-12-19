@@ -60,6 +60,16 @@ class PlayerDetailsFormattingTest {
     }
 
     @Test
+    fun `quality label includes file bitrate when known`() {
+        assertEquals("Navidrome 原音质 · 1411 kbps", playbackQualitySummary("Navidrome 原音质", 1_411_000L))
+        assertEquals("Navidrome 原音质 · 320 kbps", playbackQualitySummary("Navidrome 原音质", 320L))
+        assertEquals("Emby 原音质 · 937 kbps", playbackQualitySummary("Emby 原音质", 937_000L))
+        assertEquals("Navidrome 原音质 · 320 kbps", playbackQualitySummary("Navidrome 原音质", 0L, 8_000_000L, 200_000L))
+        assertEquals("Navidrome 原音质", playbackQualitySummary("Navidrome 原音质", 0L))
+        assertEquals("1411 kbps", playbackQualitySummary("", 1_411_000L))
+    }
+
+    @Test
     fun `channel decoder and output formatting stay honest`() {
         assertEquals("单声道", formatChannelLabel(1))
         assertEquals("立体声", formatChannelLabel(2))

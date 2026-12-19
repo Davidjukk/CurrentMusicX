@@ -40,7 +40,9 @@ import kotlinx.serialization.SerialName
 @Serializable data class NavidromeTrackRef(val id: String, val identity: String, val format: String = "",
     val sampleRate: Int = 0, val channels: Int = 0,
     val trackGainDb: Float? = null, val albumGainDb: Float? = null,
-    val trackPeak: Float? = null, val albumPeak: Float? = null)
+    val trackPeak: Float? = null, val albumPeak: Float? = null,
+    /** Source file bitrate as reported by the server (kbps) and its size in bytes. */
+    val bitrate: Long = 0, val size: Long = 0)
 @Serializable data class SongExternalIds(val neteaseId: String? = null, val qqMusicId: String? = null,
     val kugouId: String? = null, val qishuiId: String? = null,
     val appleMusicId: String? = null, val spotifyId: String? = null,
@@ -127,4 +129,6 @@ data class SearchPage(val songs: List<Song>, val total: Int, val hasMore: Boolea
 @Serializable data class LyricLine(val t: Long, val txt: String, val trans: String = "")
 
 @Serializable data class EmbyTrackRef(val id: String, val identity: String, val mediaSourceId: String = "",
-    val format: String = "", val sampleRate: Int = 0, val channels: Int = 0, val normalizationGainDb: Float? = null)
+    val format: String = "", val sampleRate: Int = 0, val channels: Int = 0, val normalizationGainDb: Float? = null,
+    /** Source file bitrate in bits per second and its size in bytes. */
+    val bitrate: Long = 0, val size: Long = 0)

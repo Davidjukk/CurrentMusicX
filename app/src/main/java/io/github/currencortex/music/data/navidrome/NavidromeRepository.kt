@@ -96,7 +96,9 @@ class NavidromeRepository(private val vault: TokenStore, scope: CoroutineScope) 
                 trackGainDb = rg?.float("trackGain")?.let { it + baseGain },
                 albumGainDb = rg?.float("albumGain")?.let { it + baseGain },
                 trackPeak = rg?.float("trackPeak"),
-                albumPeak = rg?.float("albumPeak")))
+                albumPeak = rg?.float("albumPeak"),
+                bitrate = raw.number("bitRate"),
+                size = raw.number("size")))
     }
     suspend fun albums(offset: Int = 0, type: String = "newest"): List<NavidromeEntry> {
         val access = client.current()
@@ -162,13 +164,21 @@ class NavidromeRepository(private val vault: TokenStore, scope: CoroutineScope) 
         client.request("updatePlaylist", listOf("playlistId" to playlist, "name" to name.trim())); changed()
     }
     suspend fun delete(playlist: String) { client.request("deletePlaylist", listOf("id" to playlist)); changed() }
-    fun source(song: Song, quality: AudioQuality, download: Boolean = false): AudioSource {
+    suspend fun source(song: Song, quality: AudioQuality, download: Boolean = false): AudioSource {
         val ref = track(song)
         if (download && !state.value.download) throw ApiException(ErrorKind.Forbidden)
+        // Queues persisted before bitrate/size tracking lack both fields; refresh them from the server.
+        val meta = if (ref.bitrate > 0L || ref.size > 0L) ref else refreshedTrack(ref)
         // Preserve original audio; Navidrome/server transcoding policy controls codec compatibility.
         val url = client.media(if (download) "download" else "stream", listOf("id" to ref.id, "format" to "raw"))
-        return AudioSource(url, "Navidrome 原音质", ref.sampleRate, ref.channels, ref.format, validForSeconds = 600)
+        return AudioSource(url, "Navidrome 原音质", meta.sampleRate, meta.channels, meta.format, validForSeconds = 600,
+            bitrate = meta.bitrate, size = meta.size)
     }
+    private suspend fun refreshedTrack(ref: NavidromeTrackRef): NavidromeTrackRef = try {
+        val access = client.current()
+        client.request("getSong", listOf("id" to ref.id), access)["song"]?.jsonObject
+            ?.let { song(it, access).navidrome } ?: ref
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { ref }
     suspend fun scrobble(song: Song, submission: Boolean) {
         val ref = track(song)
         client.request("scrobble", listOf("id" to ref.id, "submission" to "$submission", "time" to "${System.currentTimeMillis()}"))

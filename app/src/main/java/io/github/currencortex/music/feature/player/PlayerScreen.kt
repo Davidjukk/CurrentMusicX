@@ -91,9 +91,22 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
     val isBilibili = queue.current?.musicSource == io.github.currencortex.music.data.song.MusicSource.BILIBILI
     val playbackNetworkStatus by vm.container.playbackNetworkStatus.collectAsStateWithLifecycle()
     val requestedQuality = settings.qualityFor(queue.current?.musicSource, playbackNetworkStatus.kind)
-    val displayedQuality = if (state.song?.privateLibrary == true) state.song?.originalQualityLabel.orEmpty()
-        else state.audioInfo?.label?.takeIf(String::isNotBlank)
-            ?: requestedQuality.qualityLabel(isQq, isKugou, isQishui, isBilibili)
+    val activeAudio = state.audioInfo?.takeIf { state.song == queue.current }
+    val currentDurationMs = state.durationMs.takeIf { state.song == queue.current && it > 0L } ?: queue.current?.durationMs ?: 0L
+    val displayedQuality = if (state.song?.privateLibrary == true) {
+        // Original-quality streams carry the file's real bitrate; show it next to the quality label.
+        val bitrate = activeAudio?.bitrate?.takeIf { it > 0L }
+            ?: state.song?.navidrome?.bitrate?.takeIf { it > 0L }
+            ?: state.song?.emby?.bitrate?.takeIf { it > 0L }
+        val size = activeAudio?.size?.takeIf { it > 0L }
+            ?: state.song?.navidrome?.size?.takeIf { it > 0L }
+            ?: state.song?.emby?.size?.takeIf { it > 0L } ?: 0L
+        playbackQualitySummary(state.song?.originalQualityLabel.orEmpty(), bitrate, size, currentDurationMs)
+    } else {
+        val label = activeAudio?.label?.takeIf(String::isNotBlank)
+        if (label != null) playbackQualitySummary(label, activeAudio.bitrate.takeIf { it > 0L }, activeAudio.size, currentDurationMs)
+        else requestedQuality.qualityLabel(isQq, isKugou, isQishui, isBilibili)
+    }
     val playbackSource = state.audioInfo?.takeIf { state.song == queue.current && !state.resolving && queue.current?.video == false }?.let { info ->
         val platform = musicSourceLabelRes(state.song?.musicSource)?.let { stringResource(it) }
         val provider = if (info.fromDownload) "已下载" else info.lxSourceId?.let { id ->

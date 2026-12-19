@@ -105,7 +105,9 @@ class EmbyRepository(private val vault: TokenStore, scope: CoroutineScope) {
         return Song(local, raw.text("Name"), artists(raw), raw.text("Album"), cover(raw, access), raw.number("RunTimeTicks") / 10_000,
             musicSource = MusicSource.EMBY, emby = EmbyTrackRef(remote, access.identity, source.text("Id"), format,
                 stream?.number("SampleRate")?.toInt() ?: 0, stream?.number("Channels")?.toInt() ?: 0,
-                normalizationGainDb = (raw["NormalizationGain"] as? JsonPrimitive)?.floatOrNull?.takeIf(Float::isFinite)))
+                normalizationGainDb = (raw["NormalizationGain"] as? JsonPrimitive)?.floatOrNull?.takeIf(Float::isFinite),
+                bitrate = source.number("Bitrate").takeIf { it > 0L } ?: stream?.number("BitRate") ?: 0L,
+                size = source.number("Size")))
     }
     /** Every collection is bounded, including albums, artists, playlists and favorites. */
     suspend fun browse(kind: String = "albums", parent: String = "", query: String = "", offset: Int = 0): EmbyPage {
@@ -167,15 +169,19 @@ class EmbyRepository(private val vault: TokenStore, scope: CoroutineScope) {
         detail(song)
         return setLiked(song, likes.value[song.id] != true, expected)
     }
-    fun source(song: Song, download: Boolean = false): AudioSource {
+    suspend fun source(song: Song, download: Boolean = false): AudioSource {
         val expected = client.current()
-        val ref = track(song)
+        var ref = track(song)
         client.ensure(expected)
         if (download && !state.value.download) throw ApiException(ErrorKind.Forbidden, userMessage = "此 Emby 账号不允许下载")
+        // Queues persisted before bitrate/size tracking lack both fields; refresh them from the server.
+        if (ref.bitrate <= 0L && ref.size <= 0L) ref = try { detail(song).emby ?: ref }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { ref }
         val path = if (download) listOf("Items", ref.id, "Download") else listOf("Audio", ref.id, "stream")
         val params = if (download) emptyList() else listOf("Static" to "true") +
             ref.mediaSourceId.takeIf(String::isNotBlank)?.let { listOf("MediaSourceId" to it) }.orEmpty()
-        return AudioSource(client.media(path, params, expected), "Emby 原音质", ref.sampleRate, ref.channels, ref.format, validForSeconds = 600)
+        return AudioSource(client.media(path, params, expected), "Emby 原音质", ref.sampleRate, ref.channels, ref.format, validForSeconds = 600,
+            bitrate = ref.bitrate, size = ref.size)
     }
     companion object { const val PAGE_SIZE = 40 }
 }

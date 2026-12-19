@@ -89,7 +89,8 @@ internal val PlayerSeekVisuals = SemanticsPropertyKey<PlayerSeekVisual>("PlayerS
                 Text(formatPlayerTime(position), Modifier.align(Alignment.CenterStart),
                     fontSize = 11.sp, color = Color.White.copy(alpha = .48f))
                 quality?.let { entry ->
-                    Box(Modifier.align(Alignment.Center).fillMaxWidth(.5f), contentAlignment = Alignment.Center) { entry() }
+                    // Wide enough for "原音质 · 1411 kbps" without colliding with the time labels.
+                    Box(Modifier.align(Alignment.Center).fillMaxWidth(.66f), contentAlignment = Alignment.Center) { entry() }
                 }
                 Text("−" + formatPlayerTime((knownDuration - position).coerceAtLeast(0)), Modifier.align(Alignment.CenterEnd),
                     fontSize = 11.sp, color = Color.White.copy(alpha = .48f))
