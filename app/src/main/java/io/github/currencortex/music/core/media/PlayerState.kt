@@ -15,6 +15,9 @@ val PlayerMode.exitHint: String
         PlayerMode.ROOM -> "请先退出一起听"
         PlayerMode.LOCAL -> ""
     }
+
+/** True while picking songs or tapping play-all may start local playback or re-target a DLNA cast. */
+val PlayerMode.acceptsPlaybackSelection: Boolean get() = this != PlayerMode.ROOM
 data class ListenTogetherParticipant(val userId: Long, val nickname: String, val avatarUrl: String)
 data class ListenTogetherPair(val participants: List<ListenTogetherParticipant>)
 data class PlayerState(val song: Song? = null, val playing: Boolean = false, val loading: Boolean = false,

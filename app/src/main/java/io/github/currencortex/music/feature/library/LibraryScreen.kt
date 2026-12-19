@@ -1,5 +1,6 @@
 package io.github.currencortex.music.feature.library
 
+import io.github.currencortex.music.core.media.acceptsPlaybackSelection
 import io.github.currencortex.music.data.bilibili.biliCreatorRoute
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -264,9 +265,9 @@ fun catalogRoute(album: Boolean, query: String = "") = "lib/browse/${if (album) 
             state.mv?.let { mv -> item { TextButton("播放 MV", onClick = { playMv(mv) }, modifier = Modifier.testTag("play_mv")) } }
             if (state.songs.isNotEmpty()) item {
                 LazyRow {
-                    item { TextButton("播放全部", enabled = roomRequest == null && playbackMode == io.github.currencortex.music.core.media.PlayerMode.LOCAL,
+                    item { TextButton("播放全部", enabled = roomRequest == null && playbackMode.acceptsPlaybackSelection,
                         onClick = { vm.container.playerController.setMode(io.github.currencortex.music.core.media.PlaybackMode.LIST); play(state.songs, 0) }, modifier = Modifier.testTag("play_library_all")) }
-                    item { MusicTextAction("随机播放", enabled = roomRequest == null && playbackMode == io.github.currencortex.music.core.media.PlayerMode.LOCAL,
+                    item { MusicTextAction("随机播放", enabled = roomRequest == null && playbackMode.acceptsPlaybackSelection,
                         onClick = { vm.container.playerController.setMode(io.github.currencortex.music.core.media.PlaybackMode.SHUFFLE); play(state.songs, state.songs.indices.random()) }) }
                 }
             }

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.currencortex.music.core.media.PlayerMode
+import io.github.currencortex.music.core.media.acceptsPlaybackSelection
 import io.github.currencortex.music.core.media.PlaybackMode
 import io.github.currencortex.music.data.song.Song
 import io.github.currencortex.music.data.style.MusicStyle
@@ -203,7 +204,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
             }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    val enabled = state.songs.isNotEmpty() && room == null && playback.mode == PlayerMode.LOCAL
+                    val enabled = state.songs.isNotEmpty() && room == null && playback.mode.acceptsPlaybackSelection
                     Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button) {
                         vm.container.playerController.setMode(PlaybackMode.LIST); play(state.songs, 0)
                     }.testTag("style_play_all"), verticalAlignment = Alignment.CenterVertically) {

@@ -31,6 +31,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.currencortex.music.AppContainer
 import io.github.currencortex.music.core.media.PlaybackMode
 import io.github.currencortex.music.core.media.PlayerMode
+import io.github.currencortex.music.core.media.acceptsPlaybackSelection
 import io.github.currencortex.music.core.network.AppResult
 import io.github.currencortex.music.core.network.appResult
 import io.github.currencortex.music.data.qqmusic.QqAlbumDetail
@@ -258,7 +259,7 @@ fun QqAlbumScreen(
             source.filter { needle.matches(*it.displayNames.toTypedArray(), it.artists, it.album) }
         }
     }
-    val canPlay = playback.mode == PlayerMode.LOCAL
+    val canPlay = playback.mode.acceptsPlaybackSelection
     val current = queue.current
     LaunchedEffect(detail?.songs) {
         detail?.songs?.takeIf { it.isNotEmpty() }?.let(library::refreshSearchLikes)

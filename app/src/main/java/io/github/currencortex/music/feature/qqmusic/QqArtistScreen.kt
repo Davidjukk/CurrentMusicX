@@ -31,6 +31,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.currencortex.music.AppContainer
 import io.github.currencortex.music.core.media.PlaybackMode
 import io.github.currencortex.music.core.media.PlayerMode
+import io.github.currencortex.music.core.media.acceptsPlaybackSelection
 import io.github.currencortex.music.core.network.AppResult
 import io.github.currencortex.music.core.network.appResult
 import io.github.currencortex.music.data.qqmusic.QqArtistDetail
@@ -215,7 +216,7 @@ fun QqArtistScreen(
     val playback by vm.container.playerController.state.collectAsStateWithLifecycle()
     val detail = state.detail
     val room = LocalRoomSongRequest.current
-    val canPlay = room == null && playback.mode == PlayerMode.LOCAL
+    val canPlay = room == null && playback.mode.acceptsPlaybackSelection
     var tab by rememberSaveable(vm.mid, initialTab) { mutableStateOf(initialTab) }
     var briefOpen by rememberSaveable(vm.mid) { mutableStateOf(false) }
     val homeScroll = rememberLazyListState()

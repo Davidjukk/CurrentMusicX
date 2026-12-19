@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.currencortex.music.core.media.PlayerMode
+import io.github.currencortex.music.core.media.acceptsPlaybackSelection
 import io.github.currencortex.music.data.navidrome.NavidromeEntry
 import io.github.currencortex.music.data.song.Song
 import io.github.currencortex.music.feature.library.*
@@ -139,7 +140,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
                 val motion = rememberPlaylistPullMotion(state.loading) { vm.refresh() }
                 val entriesAsRows = state.page.kind in setOf("artists", "playlists")
                 val songKeys = remember(shownSongs) { playlistSongKeys(shownSongs) }
-                val canPlay = playback.mode == PlayerMode.LOCAL
+                val canPlay = playback.mode.acceptsPlaybackSelection
                 Box(Modifier.weight(1f).clipToBounds().nestedScroll(motion)) {
                     LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize().playlistPullSurface(motion).testTag("navidrome_grid").springChain(chain), state = grid,
                         contentPadding = musicScrollPadding(PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)),

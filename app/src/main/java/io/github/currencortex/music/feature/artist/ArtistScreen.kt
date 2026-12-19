@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.currencortex.music.core.media.PlaybackMode
 import io.github.currencortex.music.core.media.PlayerMode
+import io.github.currencortex.music.core.media.acceptsPlaybackSelection
 import io.github.currencortex.music.data.song.Song
 import io.github.currencortex.music.feature.library.LibrarySongActions
 import io.github.currencortex.music.feature.library.LibraryViewModel
@@ -96,7 +97,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
                 if (tab == "home" || tab == "songs") {
                     if (playingSongs.isNotEmpty()) item("play") {
                         ArtistPlayHeader(if (vm.biliId != null) "播放已加载歌曲" else if (tab == "home") "播放热门歌曲" else "播放已加载歌曲", playingSongs.size,
-                            room == null && playback.mode == PlayerMode.LOCAL) {
+                            room == null && playback.mode.acceptsPlaybackSelection) {
                             vm.container.playerController.setMode(PlaybackMode.LIST); play(playingSongs, 0)
                         }
                     }

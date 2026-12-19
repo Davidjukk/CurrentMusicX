@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.currencortex.music.core.media.PlaybackMode
 import io.github.currencortex.music.core.media.PlayerMode
+import io.github.currencortex.music.core.media.acceptsPlaybackSelection
 import io.github.currencortex.music.core.network.AppResult
 import io.github.currencortex.music.core.network.appResult
 import io.github.currencortex.music.data.library.Playlist
@@ -30,7 +31,7 @@ internal class PlaylistPreviewPlayback(val enabled: Boolean, val play: (Playlist
     val modes = remember(vm) { vm.container.playerController.state.map { it.mode }.distinctUntilChanged() }
     // Keep playback disabled until the lifecycle-aware collector supplies the actual mode.
     val mode by modes.collectAsStateWithLifecycle(initialValue = null)
-    val allowed by rememberUpdatedState(request == null && mode == PlayerMode.LOCAL && pageActive)
+    val allowed by rememberUpdatedState(request == null && mode?.acceptsPlaybackSelection == true && pageActive)
     val currentPlay by rememberUpdatedState(play)
     LaunchedEffect(pageActive) { if (!pageActive) job?.cancel() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { job?.cancel() }

@@ -342,7 +342,10 @@ class PlayerController(private val context: Context, override val queue: Playbac
         }
         if (!localOnly()) return; queue.select(index); load()
     }
-    fun setMode(mode: PlaybackMode) { if (!localOnly()) return; queue.setMode(mode) }
+    fun setMode(mode: PlaybackMode) {
+        if (state.value.mode == PlayerMode.ROOM) { state.value = state.value.copy(error = state.value.mode.exitHint); return }
+        queue.setMode(mode)
+    }
     fun startHeartMode(songs: List<Song>, playlistId: Long) {
         if (!localOnly()) return
         queue.startHeart(songs, playlistId, state.value.positionMs)

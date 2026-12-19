@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.currencortex.music.R
 import io.github.currencortex.music.core.media.PlaybackMode
 import io.github.currencortex.music.core.media.PlayerMode
+import io.github.currencortex.music.core.media.acceptsPlaybackSelection
 import io.github.currencortex.music.data.song.MusicSource
 import io.github.currencortex.music.data.song.Song
 import io.github.currencortex.music.feature.style.StyleArtwork
@@ -368,7 +369,7 @@ internal data class LocalMusicPlaylistActions(val allowed: Boolean, val rescan: 
             filtered
         }
     }
-    val canPlay = room == null && playbackMode == PlayerMode.LOCAL
+    val canPlay = room == null && playbackMode.acceptsPlaybackSelection
     // A shelf is another view of the current list, including its order and filter.
     // Keep the empty-result view reachable so its close action can return to that filter.
     if (appearance.playlistRecordShelf && state.songs.isNotEmpty()) {
