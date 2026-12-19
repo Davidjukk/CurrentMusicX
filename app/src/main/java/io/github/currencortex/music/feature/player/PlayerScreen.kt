@@ -103,6 +103,11 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
         val cacheTag = "已缓存".takeIf { info.fromCache && !info.fromDownload }
         listOfNotNull(platform, provider, cacheTag, info.resolveTimeMs?.let { "取链 $it ms" }).joinToString(" · ").ifBlank { null }
     }
+    // While casting, the status line names the renderer that is playing instead of the local audio source.
+    val castState by vm.container.dlnaCast.state.collectAsStateWithLifecycle()
+    val transportSource = if (state.mode == PlayerMode.CAST)
+        castState.connected?.let { "DLNA · 已投送到 ${it.displayName}" } ?: "DLNA 投送"
+    else playbackSource
     val appearance by vm.container.settings.state.collectAsStateWithLifecycle()
     val backgroundImage = remember(appearance.playerBackground) { vm.container.playerBackgrounds.file(appearance.playerBackground) }
     val songActions by vm.actions.collectAsStateWithLifecycle()
@@ -712,7 +717,7 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
                                 canSelectQuality = state.mode == PlayerMode.LOCAL && state.song?.privateLibrary != true,
                                 onOpenQuality = { overlay = PlayerOverlay.QUALITY },
                                 onOpenQueue = { wideRightTab = 1 },
-                                sourceSummary = playbackSource,
+                                sourceSummary = transportSource,
                             )
                             Box(Modifier.weight(0.55f).fillMaxHeight()
                                 .onGloballyPositioned { wideRightPaneCoordinates = it }
@@ -771,7 +776,7 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
                                     snapAnimationSpec = tween(240, easing = LinearOutSlowInEasing))) { page ->
                                 Box(Modifier.fillMaxSize().then(if (pager.currentPage != page && !pager.isScrollInProgress)
                                     Modifier.clearAndSetSemantics {} else Modifier)) {
-                                    if (page == 0) WideControlsContent(vm, onToggle, functions, artistLink, albumLink, playbackSource)
+                                    if (page == 0) WideControlsContent(vm, onToggle, functions, artistLink, albumLink, transportSource)
                                     else LyricsPanel(vm, Modifier.fillMaxSize()
                                         .onGloballyPositioned { lyricsCoordinates = it },
                                         // Rasterizing the lyric rail competes with the mini-cover flight.
@@ -857,7 +862,7 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
                                         }.padding(horizontal = 8.dp), color = Color.White.copy(alpha = .65f),
                                     fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }, leadingAction = { PlayerPlaybackModeButton(vm) }, trailingAction = { PlayerQueueButton(vm, openQueue) },
-                                sourceSummary = playbackSource)
+                                sourceSummary = transportSource)
                         }
                     }
                 }
@@ -1448,6 +1453,8 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
     val shared = together.active
     val displayed = if (shared) sharedQueue else queue
     val editable = if (shared) !together.busy else player.mode == PlayerMode.LOCAL
+    // While casting, queue rows still switch the renderer's track even though edits stay locked.
+    val selectable = if (shared) !together.busy else player.mode != PlayerMode.ROOM
     val listState = androidx.compose.foundation.lazy.rememberLazyListState((displayed.index - 2).coerceAtLeast(0))
     LaunchedEffect(displayed.current?.id) {
         if (displayed.index >= 0) listState.animateScrollToItem((displayed.index - 2).coerceAtLeast(0))
@@ -1485,7 +1492,7 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                             .background(if (current) Color.White.copy(alpha = .14f) else Color.Transparent)
-                            .clickable(enabled = editable) {
+                            .clickable(enabled = selectable) {
                                 if (index != displayed.index) {
                                     if (shared) vm.together.selectSong(song.id) else vm.player.select(index)
                                 }

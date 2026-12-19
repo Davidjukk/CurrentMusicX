@@ -779,9 +779,14 @@ class AppContainer(context: Context, storageNamespace: String = "", externalPlay
                     throw io.github.currencortex.music.core.dlna.DlnaException("这首歌暂时只有缓存副本，投送需要联网重新解析音源")
                 io.github.currencortex.music.core.dlna.DlnaResolvedTrack(url = url, format = source.format, title = song.name, artist = song.artists, album = song.album, durationMs = song.durationMs)
             },
-            pauseLocalPlayback = { playerController.pause() },
             mediaHeaders = biliSession::mediaHeaders,
             log = { message, error -> logger.warn("DlnaCast", message, error) })
+    }
+    /** Binds a cast session to the player transport so the player screen drives DLNA playback. */
+    val dlnaSession by lazy {
+        io.github.currencortex.music.core.dlna.DlnaCastSession(playerController, playerScope, dlnaCast) { message ->
+            errorNotices.showMessage(message, longDuration = true)
+        }
     }
     /** Owned here so the media notification and the home-screen widget read one favorite state. */
     internal var notificationFavoriteChanged: (() -> Unit)? = null

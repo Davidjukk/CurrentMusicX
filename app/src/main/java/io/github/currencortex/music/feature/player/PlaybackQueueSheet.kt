@@ -133,6 +133,8 @@ internal val QueuePageProgress = SemanticsPropertyKey<Float>("QueuePageProgress"
         !shared && NeteaseSongActionsRepository.songId(queue.current) != null,
         if (shared) together.error ?: together.queueError else actions.error,
         motion, backdrop, tag,
+        selectable = if (shared) !together.busy else player.mode != PlayerMode.ROOM,
+        editHint = if (player.mode == PlayerMode.CAST) "请先断开 DLNA 投送，再编辑队列" else "请先退出一起听，再编辑队列",
         onSelect = { index -> if (shared) displayed.songs.getOrNull(index)?.let { vm.together.selectSong(it.id) } else vm.player.select(index) },
         onRemove = { index -> if (shared) displayed.songs.getOrNull(index)?.let { vm.together.removeSong(it.id) } else vm.player.remove(index) },
         onClear = { if (shared) vm.together.clearQueue() else vm.player.clear() },
@@ -170,7 +172,10 @@ internal val QueuePageProgress = SemanticsPropertyKey<Float>("QueuePageProgress"
     nativeActions: NativeQueueActions? = null, customBackground: java.io.File? = null, backgroundBlur: Float = 35f,
     onMove: ((Int, Int, List<Song>) -> Unit)? = null,
     originBounds: (() -> Rect?)? = null,
-    sideControlBar: (@Composable (progress: Float, startRect: Rect, endRect: Rect, backdrop: Backdrop?, onClose: () -> Unit) -> Unit)? = null) {
+    sideControlBar: (@Composable (progress: Float, startRect: Rect, endRect: Rect, backdrop: Backdrop?, onClose: () -> Unit) -> Unit)? = null,
+    /** Rows can be picked to switch the current song even when editing (remove/reorder) is locked. */
+    selectable: Boolean = editable,
+    editHint: String = "请先退出一起听，再编辑队列") {
     val sideDrawer = backdrop && LocalMusicWindowLayout.current.isWide
     val transfer = LocalPlayerPagerArtwork.current.takeUnless { backdrop }
     val rawMiniTransfer = LocalMiniQueueTransition.current
@@ -492,8 +497,8 @@ internal val QueuePageProgress = SemanticsPropertyKey<Float>("QueuePageProgress"
                             shape = RoundedCornerShape(14.dp); clip = true
                         }
                         .background(rowBackground, RoundedCornerShape(14.dp)).testTag("queue_row_$index"), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).combinedClickable(enabled = editable && !reorder.active, interactionSource = remember { MutableInteractionSource() },
-                            indication = null, onLongClick = nativeActions?.let { { it.onSongMenu(song) } },
+                        Column(Modifier.weight(1f).combinedClickable(enabled = (editable || selectable) && !reorder.active, interactionSource = remember { MutableInteractionSource() },
+                            indication = null, onLongClick = if (editable) nativeActions?.let { { it.onSongMenu(song) } } else null,
                             onClick = { if (source != queue.index) onSelect(source) })
                             .semantics {
                                 selected = source == queue.index
@@ -518,7 +523,7 @@ internal val QueuePageProgress = SemanticsPropertyKey<Float>("QueuePageProgress"
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .07f)))
                 error?.let { Text(it, color = Color.White.copy(alpha = .55f), fontSize = 12.sp,
                     modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 10.dp)) }
-                if (!shared && !editable) Text("请先退出一起听，再编辑队列", color = Color.White.copy(alpha = .55f), fontSize = 12.sp,
+                if (!shared && !editable) Text(editHint, color = Color.White.copy(alpha = .55f), fontSize = 12.sp,
                     modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 10.dp))
                 Row(Modifier.fillMaxWidth().padding(top = if (sideDrawer) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     QueueTextAction(queue.mode.label + if (loading) " · 加载中" else "", { modeOpen = true }, editable,

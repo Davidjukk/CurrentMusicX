@@ -149,7 +149,7 @@ class UpnpSoapClient(private val client: OkHttpClient) {
 }
 
 /**
- * Typed AVTransport / RenderingControl facade over [UpnpSoapClient].
+ * Typed AVTransport facade over [UpnpSoapClient].
  * Every AVTransport action targets InstanceID "0"; response keys are matched case-insensitively.
  */
 class DlnaDeviceClient(private val soap: UpnpSoapClient) {
@@ -187,30 +187,6 @@ class DlnaDeviceClient(private val soap: UpnpSoapClient) {
         )
     }
 
-    /** Returns null when the renderer has no RenderingControl service or reports a non-numeric volume. */
-    suspend fun getVolume(renderer: DlnaRenderer): Int? {
-        val controlUrl = renderer.renderingControlControlUrl?.takeIf { it.isNotBlank() } ?: return null
-        val result = soap.invoke(
-            controlUrl,
-            renderingServiceType(renderer),
-            "GetVolume",
-            listOf("InstanceID" to "0", "Channel" to "Master"),
-        )
-        return result.lookup("CurrentVolume")?.toIntOrNull()
-    }
-
-    suspend fun setVolume(renderer: DlnaRenderer, volume: Int) {
-        val controlUrl = renderer.renderingControlControlUrl?.takeIf { it.isNotBlank() }
-            ?: throw DlnaException("此设备不支持音量控制")
-        val clamped = volume.coerceIn(0, 100)
-        soap.invoke(
-            controlUrl,
-            renderingServiceType(renderer),
-            "SetVolume",
-            listOf("InstanceID" to "0", "Channel" to "Master", "DesiredVolume" to clamped.toString()),
-        )
-    }
-
     private suspend fun av(renderer: DlnaRenderer, action: String, vararg arguments: Pair<String, String>): Map<String, String> =
         soap.invoke(
             renderer.avTransportControlUrl,
@@ -218,9 +194,6 @@ class DlnaDeviceClient(private val soap: UpnpSoapClient) {
             action,
             arguments.toList(),
         )
-
-    private fun renderingServiceType(renderer: DlnaRenderer): String =
-        renderer.renderingControlServiceType?.takeIf { it.isNotBlank() } ?: "${DlnaProtocol.RENDERING_CONTROL}:1"
 
     // UPnP action results are matched by name; casing is normalized because a few stacks vary it.
     private fun Map<String, String>.lookup(name: String): String? =

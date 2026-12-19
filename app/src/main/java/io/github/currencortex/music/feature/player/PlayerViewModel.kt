@@ -8,6 +8,7 @@ import io.github.currencortex.music.feature.lyrics.model.LyricsDocument
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import io.github.currencortex.music.core.media.PlayerMode
+import io.github.currencortex.music.core.media.exitHint
 import io.github.currencortex.music.core.media.PlaybackMode
 import io.github.currencortex.music.core.media.PlaybackNetworkKind
 import io.github.currencortex.music.core.network.*
@@ -855,7 +856,7 @@ class PlayerViewModel(internal val container: AppContainer) : ViewModel() {
     // Select immediately; recommendations fill the queue later or restore the previous mode on failure.
     fun setPlaybackMode(mode: PlaybackMode) {
         if (together.state.value.active) { together.setQueueMode(mode); return }
-        if (state.value.mode != PlayerMode.LOCAL) { _actions.update { it.copy(error = "请先退出一起听") }; return }
+        if (state.value.mode != PlayerMode.LOCAL) { _actions.update { it.copy(error = state.value.mode.exitHint) }; return }
         if (mode != PlaybackMode.HEART) {
             heartStartRevision++
             heartStartJob?.cancel()

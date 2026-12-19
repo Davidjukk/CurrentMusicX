@@ -405,7 +405,7 @@ fun CurrentMusicApp(container: AppContainer, animateLaunch: Boolean = false, lau
         val hideDockForChat = rootPage && selected == DISCOVER_TAB && discoverPager.targetPage == 3
         val imeInsets = WindowInsets.ime
         val keyboardOpen by remember(imeInsets, density) { derivedStateOf { imeInsets.getBottom(density) > 0 } }
-        val miniRetainedAvailable = currentSong != null || playerState.mode == PlayerMode.ROOM
+        val miniRetainedAvailable = currentSong != null || playerState.mode != PlayerMode.LOCAL
         val miniAvailable = !keyboardOpen && miniRetainedAvailable
         val showMini = miniAvailable && !hideDockForChat && !playerPresented && sceneStack.last() !in setOf("lib/video", "appearance-font") &&
             !(settings.playlistRecordShelf && supportsPlaylistOverlay(sceneStack.last()))

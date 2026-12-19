@@ -86,7 +86,7 @@ class PlayerController(private val context: Context, override val queue: Playbac
     }
     private fun localOnly(): Boolean {
         if (state.value.mode == PlayerMode.LOCAL) return true
-        state.value = state.value.copy(error = "请先退出一起听")
+        state.value = state.value.copy(error = state.value.mode.exitHint)
         return false
     }
     fun playVideo(song: Song) {
@@ -131,6 +131,8 @@ class PlayerController(private val context: Context, override val queue: Playbac
         return try { pending.await() } finally { connecting = null }
     }
     internal fun publish(player: Player) {
+        // During a cast the local engine is quiesced; the renderer state is mirrored by castPlayback().
+        if (state.value.mode == PlayerMode.CAST) return
         val matches = player.currentMediaItem?.mediaId == queue.state.value.current?.id?.toString()
         val old = state.value
         val next = old.copy(song = queue.state.value.current, playing = player.isPlaying && commandIntent != false,
@@ -151,6 +153,23 @@ class PlayerController(private val context: Context, override val queue: Playbac
             old.positionMs != next.positionMs || old.playing != next.playing || old.loading != next.loading ||
             old.playbackSpeed != next.playbackSpeed || old.anchorRealtimeMs == 0L) SystemClock.elapsedRealtime() else old.anchorRealtimeMs)
     }
+    /**
+     * Mirrors the transport state of an active [PlayerMode.CAST] session into the shared state so the
+     * player screen's progress, play/pause and status line follow the renderer.
+     */
+    internal fun castPlayback(song: Song?, playing: Boolean, loading: Boolean, positionMs: Long, durationMs: Long, error: String?) {
+        if (state.value.mode != PlayerMode.CAST) return
+        val old = state.value
+        val nextSong = song ?: old.song
+        val next = old.copy(song = nextSong, playing = playing, playRequested = playing,
+            loading = loading, resolving = false, positionMs = positionMs.coerceAtLeast(0),
+            durationMs = durationMs.takeIf { it > 0 } ?: nextSong?.durationMs ?: 0, error = error,
+            audioInfo = null, bufferedPositionMs = 0, audioFullyCached = false)
+        state.value = next.copy(anchorRealtimeMs = if (playing || old.song?.id != next.song?.id ||
+            old.positionMs != next.positionMs || old.playing != next.playing || old.loading != next.loading ||
+            old.anchorRealtimeMs == 0L) SystemClock.elapsedRealtime() else old.anchorRealtimeMs)
+    }
+
     private val skips: (Song) -> Boolean = { autoSkip?.skips(it) == true }
     fun load(play: Boolean = true, position: Long = queue.state.value.positionMs, refreshSource: Boolean = false,
              direction: Int = SKIP_EXPLICIT, translatePreviewPosition: Boolean = false) = scope.launch(Dispatchers.Main.immediate) {
@@ -205,8 +224,17 @@ class PlayerController(private val context: Context, override val queue: Playbac
     private fun launchAutoplayPosition(request: LaunchAutoplayRequest): Long? =
         request.resumePosition(queue.state.value, state.value, commandRevision != 0L || sessionTransportUsed)
 
-    fun playList(songs: List<Song>, index: Int) { if (!localOnly()) return; beforeVideo = null; queue.replace(songs, index); load() }
-    fun playSong(song: Song) { if (!localOnly()) return; beforeVideo = null; queue.playSong(song); load() }
+    fun playList(songs: List<Song>, index: Int) {
+        // While casting, choosing songs re-targets the renderer instead of starting local playback.
+        if (state.value.mode == PlayerMode.CAST) {
+            beforeVideo = null; queue.replace(songs, index); queue.state.value.current?.let { external?.request(it) }; return
+        }
+        if (!localOnly()) return; beforeVideo = null; queue.replace(songs, index); load()
+    }
+    fun playSong(song: Song) {
+        if (state.value.mode == PlayerMode.CAST) { beforeVideo = null; external?.request(song); return }
+        if (!localOnly()) return; beforeVideo = null; queue.playSong(song); load()
+    }
     fun toggle() = scope.launch(Dispatchers.Main.immediate) {
         if (!transportAllowed()) return@launch
         external?.let { it.play(!state.value.playing); return@launch }
@@ -308,7 +336,12 @@ class PlayerController(private val context: Context, override val queue: Playbac
     fun move(from: Int, to: Int, expectedSongs: List<Song>) { if (localOnly()) queue.move(from, to, expectedSongs) }
     fun remove(index: Int) { if (!localOnly()) return; if (queue.remove(index)) { if (queue.state.value.current == null) clear() else load(state.value.playing) } }
     fun clear() { if (!localOnly()) return; ++transportGeneration; commandIntent = null; beforeVideo = null; queue.clear(); controller?.stop(); controller?.clearMediaItems(); state.value = PlayerState() }
-    fun select(index: Int) { if (!localOnly()) return; queue.select(index); load() }
+    fun select(index: Int) {
+        if (state.value.mode == PlayerMode.CAST) {
+            queue.select(index); queue.state.value.current?.let { external?.request(it) }; return
+        }
+        if (!localOnly()) return; queue.select(index); load()
+    }
     fun setMode(mode: PlaybackMode) { if (!localOnly()) return; queue.setMode(mode) }
     fun startHeartMode(songs: List<Song>, playlistId: Long) {
         if (!localOnly()) return

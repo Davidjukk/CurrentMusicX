@@ -2,7 +2,19 @@ package io.github.currencortex.music.core.media
 
 import io.github.currencortex.music.data.song.*
 
-enum class PlayerMode { LOCAL, ROOM }
+enum class PlayerMode {
+    LOCAL, ROOM,
+    /** The song is played by a DLNA renderer on the local network; the phone only controls and relays it. */
+    CAST;
+}
+
+/** Shown when a local-only action is attempted while another mode owns the transport. */
+val PlayerMode.exitHint: String
+    get() = when (this) {
+        PlayerMode.CAST -> "请先断开 DLNA 投送"
+        PlayerMode.ROOM -> "请先退出一起听"
+        PlayerMode.LOCAL -> ""
+    }
 data class ListenTogetherParticipant(val userId: Long, val nickname: String, val avatarUrl: String)
 data class ListenTogetherPair(val participants: List<ListenTogetherParticipant>)
 data class PlayerState(val song: Song? = null, val playing: Boolean = false, val loading: Boolean = false,

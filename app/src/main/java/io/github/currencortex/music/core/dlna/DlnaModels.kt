@@ -41,7 +41,6 @@ data class DlnaCastState(
     val song: Song? = null,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
-    val volume: Int? = null,
     val error: String? = null,
 )
 

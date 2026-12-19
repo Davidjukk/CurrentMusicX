@@ -20,14 +20,14 @@ import okhttp3.OkHttpClient
 
 /**
  * Drives one DLNA cast session: discovery, publishing the resolved stream on [DlnaMediaServer],
- * UPnP AVTransport/RenderingControl commands and background transport polling.
+ * UPnP AVTransport commands and background transport polling.
+ * The player-facing transport integration lives in [DlnaCastSession].
  */
 class DlnaCastController(
     context: Context,
     private val scope: CoroutineScope,
     private val client: OkHttpClient,
     private val resolveTrack: suspend (Song) -> DlnaResolvedTrack,
-    private val pauseLocalPlayback: () -> Unit,
     private val mediaHeaders: (HttpUrl) -> Map<String, String> = { emptyMap() },
     private val log: (String, Throwable?) -> Unit = { _, _ -> },
 ) : Closeable {
@@ -80,14 +80,12 @@ class DlnaCastController(
 
     /**
      * Resolves [song], publishes it on the local media server and starts playback on [renderer].
-     * Failures keep the renderer selected (connected) so the dialog can retry or disconnect.
+     * Returns true once the renderer accepted the track; failures keep the renderer selected
+     * (connected) with [DlnaCastState.error] set so the caller can retry, disconnect or switch track.
      */
-    suspend fun castTo(renderer: DlnaRenderer, song: Song) {
+    suspend fun castTo(renderer: DlnaRenderer, song: Song): Boolean {
         cancelPolling()
         val serial = ++castSerial
-        val previous = _state.value
-        // Re-selecting the same device keeps its last known volume until getVolume answers.
-        val keptVolume = if (previous.connected?.udn == renderer.udn) previous.volume else null
         _state.value = DlnaCastState(
             connected = renderer,
             loading = true,
@@ -95,14 +93,13 @@ class DlnaCastController(
             song = song,
             positionMs = 0L,
             durationMs = song.durationMs,
-            volume = keptVolume,
             error = null,
         )
         mediaServer.clear()
         try {
             val track = resolveTrack(song)
             // A newer castTo / disconnect superseded this one while resolving.
-            if (serial != castSerial) return
+            if (serial != castSerial) return false
             val mediaId = "track-${++generation}"
             val title = track.title.ifBlank { song.name }
             val artist = track.artist.ifBlank { song.artists }
@@ -114,24 +111,15 @@ class DlnaCastController(
             val metadata = DidlLite.metadata(title, artist, album, url, mimeType)
             deviceClient.setAvTransportUri(renderer, url, metadata)
             deviceClient.play(renderer)
-            pauseLocalPlayback()
-            // Volume is best-effort; renderers without RenderingControl keep the fallback value.
-            val volume = try {
-                deviceClient.getVolume(renderer)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log("DLNA getVolume failed", e)
-                keptVolume
-            }
             val duration = if (song.durationMs > 0L) song.durationMs else track.durationMs
             _state.update { s ->
                 if (serial != castSerial || s.connected?.udn != renderer.udn) s
-                else s.copy(loading = false, playing = true, error = null, durationMs = duration, volume = volume)
+                else s.copy(loading = false, playing = true, error = null, durationMs = duration)
             }
             if (serial == castSerial) startPolling(renderer)
+            return serial == castSerial
         } catch (e: CancellationException) {
-            // The dialog that launched castTo went away mid-flight; never leave the state stuck on "loading".
+            // The casting scope went away mid-flight; never leave the state stuck on "loading".
             if (serial == castSerial) {
                 if (mediaServerLazy.isInitialized()) mediaServerLazy.value.clear()
                 _state.update { s ->
@@ -150,6 +138,7 @@ class DlnaCastController(
                 }
                 log("DLNA cast failed: $message", e)
             }
+            return false
         }
     }
 
@@ -184,15 +173,6 @@ class DlnaCastController(
             if (s.connected?.udn == renderer.udn) s.copy(positionMs = target, error = null) else s
         }
         runAction(renderer, "跳转失败") { deviceClient.seek(renderer, target) }
-    }
-
-    suspend fun setVolume(volume: Int) {
-        val renderer = _state.value.connected ?: return
-        val target = volume.coerceIn(0, 100)
-        _state.update { s ->
-            if (s.connected?.udn == renderer.udn) s.copy(volume = target, error = null) else s
-        }
-        runAction(renderer, "音量调节失败") { deviceClient.setVolume(renderer, target) }
     }
 
     /** Best-effort stop on the renderer, then drops the session and all local state. */
