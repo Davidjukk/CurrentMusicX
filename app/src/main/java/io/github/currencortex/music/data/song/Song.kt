@@ -18,7 +18,7 @@ import kotlinx.serialization.SerialName
     val privateLibrary get() = musicSource == MusicSource.NAVIDROME || musicSource == MusicSource.EMBY
     val privateIdentity get() = emby?.identity ?: navidrome?.identity
     val hasMv get() = mv > 0 || !kugou?.mvHash.isNullOrBlank() || !qqMusic?.mvVid.isNullOrBlank()
-    val originalQualityLabel get() = if (musicSource == MusicSource.EMBY) "Emby 原音质" else "Navidrome 原音质"
+    val originalQualityLabel get() = if (musicSource == MusicSource.EMBY) "Emby 原音质" else "Navi 原音质"
     /** Names a Chinese search result may carry besides its original title. */
     val alternateNames get() = (listOf(translatedName) + aliases).map(String::trim)
         .filter { it.isNotBlank() && !it.equals(name, ignoreCase = true) }.distinct()

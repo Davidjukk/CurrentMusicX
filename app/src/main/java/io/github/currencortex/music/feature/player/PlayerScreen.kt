@@ -101,10 +101,15 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
         val size = activeAudio?.size?.takeIf { it > 0L }
             ?: state.song?.navidrome?.size?.takeIf { it > 0L }
             ?: state.song?.emby?.size?.takeIf { it > 0L } ?: 0L
-        playbackQualitySummary(state.song?.originalQualityLabel.orEmpty(), bitrate, size, currentDurationMs)
+        val sampleRate = activeAudio?.sampleRate?.takeIf { it > 0 }
+            ?: state.song?.navidrome?.sampleRate?.takeIf { it > 0 }
+            ?: state.song?.emby?.sampleRate?.takeIf { it > 0 }
+            ?: 0
+        playbackQualitySummary(state.song?.originalQualityLabel.orEmpty(), bitrate, size, currentDurationMs, sampleRate)
     } else {
         val label = activeAudio?.label?.takeIf(String::isNotBlank)
-        if (label != null) playbackQualitySummary(label, activeAudio.bitrate.takeIf { it > 0L }, activeAudio.size, currentDurationMs)
+        if (label != null) playbackQualitySummary(label, activeAudio.bitrate.takeIf { it > 0L }, activeAudio.size, currentDurationMs,
+            activeAudio.sampleRate.takeIf { it > 0 })
         else requestedQuality.qualityLabel(isQq, isKugou, isQishui, isBilibili)
     }
     val playbackSource = state.audioInfo?.takeIf { state.song == queue.current && !state.resolving && queue.current?.video == false }?.let { info ->

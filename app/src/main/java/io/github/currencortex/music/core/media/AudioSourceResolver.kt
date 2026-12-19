@@ -298,7 +298,7 @@ internal fun isSpatialAudioLevel(level: String): Boolean =
     )
 
 internal fun isOriginalLibraryLevel(level: String): Boolean =
-    level == "Navidrome 原音质" || level == "Emby 原音质"
+    level == "Navi 原音质" || level == "Emby 原音质"
 
 internal fun downloadSatisfiesRequest(source: AudioSource, requested: AudioQuality,
     privateLibrary: Boolean = false): Boolean {

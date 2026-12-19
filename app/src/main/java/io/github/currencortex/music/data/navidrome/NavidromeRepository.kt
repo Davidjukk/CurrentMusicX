@@ -171,7 +171,7 @@ class NavidromeRepository(private val vault: TokenStore, scope: CoroutineScope) 
         val meta = if (ref.bitrate > 0L || ref.size > 0L) ref else refreshedTrack(ref)
         // Preserve original audio; Navidrome/server transcoding policy controls codec compatibility.
         val url = client.media(if (download) "download" else "stream", listOf("id" to ref.id, "format" to "raw"))
-        return AudioSource(url, "Navidrome 原音质", meta.sampleRate, meta.channels, meta.format, validForSeconds = 600,
+        return AudioSource(url, "Navi 原音质", meta.sampleRate, meta.channels, meta.format, validForSeconds = 600,
             bitrate = meta.bitrate, size = meta.size)
     }
     private suspend fun refreshedTrack(ref: NavidromeTrackRef): NavidromeTrackRef = try {

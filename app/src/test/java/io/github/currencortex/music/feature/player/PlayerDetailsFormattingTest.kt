@@ -70,6 +70,19 @@ class PlayerDetailsFormattingTest {
     }
 
     @Test
+    fun `quality label includes sample rate between label and bitrate`() {
+        assertEquals("Navidrome 原音质 · 44.1 kHz · 1411 kbps", playbackQualitySummary("Navidrome 原音质", 1_411_000L, sampleRateHz = 44_100))
+        assertEquals("Navidrome 原音质 · 96 kHz · 943 kbps", playbackQualitySummary("Navidrome 原音质", 943_000L, sampleRateHz = 96_000))
+        assertEquals("Emby 原音质 · 48 kHz · 320 kbps", playbackQualitySummary("Emby 原音质", 0L, 8_000_000L, 200_000L, 48_000))
+        assertEquals("Navidrome 原音质 · 88.2 kHz", playbackQualitySummary("Navidrome 原音质", 0L, sampleRateHz = 88_200))
+        assertEquals("Navidrome 原音质 · 44.1 kHz", playbackQualitySummary("Navidrome 原音质", null, sampleRateHz = 44_100))
+        assertEquals("Navidrome 原音质 · 320 kbps", playbackQualitySummary("Navidrome 原音质", 320L, sampleRateHz = 0))
+        assertEquals("44.1 kHz · 1411 kbps", playbackQualitySummary("", 1_411_000L, sampleRateHz = 44_100))
+        assertEquals("48 kHz", playbackQualitySummary("", 0L, sampleRateHz = 48_000))
+        assertEquals("Navidrome 原音质", playbackQualitySummary("Navidrome 原音质", 0L, sampleRateHz = -1))
+    }
+
+    @Test
     fun `channel decoder and output formatting stay honest`() {
         assertEquals("单声道", formatChannelLabel(1))
         assertEquals("立体声", formatChannelLabel(2))
