@@ -109,7 +109,10 @@ android {
         getByName("debug") {
             buildConfigField("String", "UPDATE_ANIMATION_PREVIEW_VERSION", "\"$updateAnimationPreviewVersion\"")
             // Keep instrumentation separate from the user's signed release installation.
-            if (providers.gradleProperty("isolatedDebug").orNull == "true") applicationIdSuffix = ".verification"
+            if (providers.gradleProperty("isolatedDebug").orNull == "true") {
+                applicationIdSuffix = ".verification"
+                manifestPlaceholders["appLabel"] = "流声音乐 验证版"
+            }
             if (updateDownloadExperience) {
                 versionNameSuffix = "-alpha.0"
                 buildConfigField("boolean", "UPDATE_DOWNLOAD_EXPERIENCE", "true")
