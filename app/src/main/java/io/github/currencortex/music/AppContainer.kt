@@ -763,6 +763,26 @@ class AppContainer(context: Context, storageNamespace: String = "", externalPlay
     val dockAudioLevel = DockAudioLevel()
     val autoSkip = AutoSkipPolicy { musicSettings.state.value.autoSkipShortOrFailed }
     val playerController = PlayerController(context.applicationContext, playbackQueue, playerScope, autoSkip)
+    /** DLNA casting shares the player scope; the controller is only built once the cast dialog is opened. */
+    val dlnaCast by lazy {
+        io.github.currencortex.music.core.dlna.DlnaCastController(context.applicationContext, playerScope, client = navidromeMedia,
+            resolveTrack = { song ->
+                val quality = musicSettings.state.value.qualityFor(song.musicSource, playbackNetworkStatus.value.kind)
+                val request = prepareAudioRequest(song, quality)
+                var resolved = audioSources.resolve(request)
+                val sourceUrl0 = resolved.source.url
+                // A cache:// copy only exists on this phone, so ask for a fresh network source before publishing it.
+                if (!(sourceUrl0.startsWith("http://", true) || sourceUrl0.startsWith("https://", true))) resolved = audioSources.resolve(request, refresh = true)
+                val source = resolved.source
+                val url = source.url
+                if (!(url.startsWith("http://", true) || url.startsWith("https://", true) || url.startsWith("content://", true) || url.startsWith("file://", true)))
+                    throw io.github.currencortex.music.core.dlna.DlnaException("这首歌暂时只有缓存副本，投送需要联网重新解析音源")
+                io.github.currencortex.music.core.dlna.DlnaResolvedTrack(url = url, format = source.format, title = song.name, artist = song.artists, album = song.album, durationMs = song.durationMs)
+            },
+            pauseLocalPlayback = { playerController.pause() },
+            mediaHeaders = biliSession::mediaHeaders,
+            log = { message, error -> logger.warn("DlnaCast", message, error) })
+    }
     /** Owned here so the media notification and the home-screen widget read one favorite state. */
     internal var notificationFavoriteChanged: (() -> Unit)? = null
     internal val notificationFavorite by lazy {
@@ -1280,6 +1300,7 @@ class AppContainer(context: Context, storageNamespace: String = "", externalPlay
         lyriconBridge.close()
         roomSession.disconnect()
         listenTogether.disconnect()
+        dlnaCast.close()
         appScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         playerScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         database.close()

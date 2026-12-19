@@ -73,7 +73,7 @@ import kotlinx.coroutines.delay
 
 private enum class PlayerContent { COVER, LYRICS }
 private data class SongLyricShare(val song: Song, val lines: List<String>, val closeSelection: () -> Unit)
-private enum class PlayerOverlay { NONE, QUEUE, COMMENTS, OPTIONS, SHARE, LYRIC_POSTER, QUALITY, ACTIONS, MODE, LYRICS, WEIGHT, KARAOKE, SLEEP, AI, ROAMING, BACKGROUND, LYRICS_MANAGEMENT, IMMERSION }
+private enum class PlayerOverlay { NONE, QUEUE, COMMENTS, OPTIONS, SHARE, LYRIC_POSTER, QUALITY, ACTIONS, MODE, LYRICS, WEIGHT, KARAOKE, SLEEP, AI, ROAMING, BACKGROUND, LYRICS_MANAGEMENT, IMMERSION, DLNA }
 internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePosition")
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -927,6 +927,7 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
         when (overlay) {
             PlayerOverlay.NONE -> Unit
             PlayerOverlay.BACKGROUND -> PlayerBackgroundDialog(vm.container, dismiss)
+            PlayerOverlay.DLNA -> DlnaCastDialog(vm, dismiss)
             PlayerOverlay.LYRICS_MANAGEMENT -> queue.current?.let { PlayerLyricsManagementDialog(vm.container, it, dismiss) }
             PlayerOverlay.SHARE -> queue.current?.let { SongShareDialog(it, dismiss) }
             PlayerOverlay.LYRIC_POSTER -> lyricShare?.let { share ->
@@ -1017,6 +1018,8 @@ internal val PlayerPagePosition = SemanticsPropertyKey<Float>("PlayerPagePositio
                     else { dismiss(); menuHost(SongMenu(song, {}, {}, {}, extra = { actions(song) }, transport = false)) }
                 })
                 MusicDestinationRow("播放音质", summary = displayedQuality, onClick = { overlay = PlayerOverlay.QUALITY }, enabled = state.mode == PlayerMode.LOCAL && state.song?.privateLibrary != true)
+                MusicDestinationRow("投送到设备", summary = dlnaCastSummary(vm), modifier = Modifier.testTag("open_player_dlna"),
+                    onClick = { overlay = PlayerOverlay.DLNA })
                 MusicDestinationRow("播放背景", summary = if (backgroundImage != null) "自定义图片 · 模糊 ${appearance.playerBackgroundBlur.toInt()}%"
                     else if (appearance.playerDynamicBackground) "流动背景 · 跟随歌曲封面"
                     else "封面毛玻璃 · 模糊 ${appearance.playerBackgroundBlur.toInt()}%",
