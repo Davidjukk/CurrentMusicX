@@ -44,6 +44,8 @@ class DlnaCastController(
 
     private val appContext: Context = context.applicationContext ?: context
     private val discovery = SsdpDiscovery(appContext, controlClient)
+    // The phone serves the media stream for a cast; keep Wi-Fi/CPU alive while the screen is off.
+    private val playbackLocks = DlnaPlaybackLocks(appContext)
     private val deviceClient = DlnaDeviceClient(UpnpSoapClient(controlClient))
     // Media fetching keeps the original client (headers are supplied per request via mediaHeaders).
     // Bound lazily so merely reading cast state (e.g. the options row) does not open an HTTP port.
@@ -98,6 +100,7 @@ class DlnaCastController(
      */
     suspend fun castTo(renderer: DlnaRenderer, song: Song, startPositionMs: Long = 0L): Boolean {
         cancelPolling()
+        playbackLocks.acquire()
         val serial = ++castSerial
         val resumeAt = startPositionMs.coerceAtLeast(0L)
         _state.value = DlnaCastState(
@@ -118,6 +121,7 @@ class DlnaCastController(
             } catch (e: CancellationException) {
                 // The casting scope went away mid-flight; never leave the state stuck on "loading".
                 if (serial == castSerial) {
+                    playbackLocks.release()
                     if (mediaServerLazy.isInitialized()) mediaServerLazy.value.clear()
                     _state.update { s ->
                         if (serial != castSerial || s.connected?.udn != renderer.udn) s
@@ -131,6 +135,7 @@ class DlnaCastController(
                 val transient = (e as? DlnaException)?.transient == true
                 val remaining = deadline - SystemClock.elapsedRealtime()
                 if (!transient || remaining <= 0L) {
+                    playbackLocks.release()
                     mediaServer.clear()
                     _state.update { s ->
                         if (serial != castSerial || s.connected?.udn != renderer.udn) s
@@ -237,6 +242,7 @@ class DlnaCastController(
                 }
             }
         } finally {
+            playbackLocks.release()
             if (mediaServerLazy.isInitialized()) mediaServerLazy.value.clear()
             _state.value = DlnaCastState()
         }
@@ -245,6 +251,7 @@ class DlnaCastController(
     override fun close() {
         castSerial++
         cancelPolling()
+        playbackLocks.release()
         if (mediaServerLazy.isInitialized()) {
             try {
                 mediaServerLazy.value.close()
