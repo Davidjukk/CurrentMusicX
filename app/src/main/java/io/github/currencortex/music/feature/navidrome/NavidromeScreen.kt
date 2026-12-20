@@ -194,7 +194,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
                                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                         MusicTransportButton("播放全部", { play(shownSongs, 0) }, Modifier.testTag("navidrome_play_all"), prominent = true, enabled = canPlay)
                                         Column(Modifier.weight(1f).padding(start = 14.dp)) { Text("播放全部", fontSize = 20.sp, fontWeight = FontWeight.Medium); NavHint(playlistDurationLabel(shownSongs)) }
-                                        MusicTextAction("随机播放", { play(shownSongs.shuffled(), 0) }, enabled = canPlay)
+                                        GlassActionButton("随机播放", { play(shownSongs.shuffled(), 0) }, Modifier.testTag("navidrome_shuffle"), primary = true, enabled = canPlay, fillWidth = false)
                                     }
                                 }
                             }
