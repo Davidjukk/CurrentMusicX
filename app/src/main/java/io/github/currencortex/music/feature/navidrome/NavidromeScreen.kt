@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.currencortex.music.core.media.PlayerMode
 import io.github.currencortex.music.core.media.acceptsPlaybackSelection
 import io.github.currencortex.music.data.navidrome.NavidromeEntry
+import io.github.currencortex.music.data.navidrome.NavidromeHome
 import io.github.currencortex.music.data.song.Song
 import io.github.currencortex.music.feature.library.*
 import io.github.currencortex.music.feature.style.*
@@ -52,6 +54,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
     val error by vm.actionError.collectAsStateWithLifecycle()
     val queue by vm.container.playbackQueue.state.collectAsStateWithLifecycle()
     val playback by vm.container.playerController.state.collectAsStateWithLifecycle()
+    val home by vm.home.collectAsStateWithLifecycle()
     val likes by vm.repository.likes.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -83,6 +86,9 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
     } }
     BackHandler(configuration || filterOpen || vm.nested) { back() }
     LaunchedEffect(message) { message?.let { vm.container.errorNotices.showMessage(it); vm.message.value = null } }
+    LaunchedEffect(account.revision, state.page.key) {
+        if (!settings && !vm.nested && state.page.kind == "home") vm.refreshHome()
+    }
     // The load error is a snackbar; the action error below stays inline because it has a 关闭.
     io.github.currencortex.music.ui.component.MusicSnackbarLoadError(state.error,
         active = io.github.currencortex.music.ui.component.LocalMusicPageActive.current,
@@ -124,7 +130,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
                 NavidromeAccountPage(vm, onConnected = { configuration = false }, onDisconnect = { action("disconnect") })
             } else {
                 if (showSearch && (!compact || !root)) searchBar(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                if (!vm.nested) MusicCategoryTabs(listOf("albums" to "专辑", "artists" to "艺术家", "playlists" to "歌单", "likes" to "我喜欢"),
+                if (!vm.nested) MusicCategoryTabs(listOf("home" to "首页", "albums" to "专辑", "artists" to "艺术家", "playlists" to "歌单", "likes" to "我喜欢"),
                     state.page.kind, { focus.clearFocus(); keyboard?.hide(); vm.tab(it) }, "navidrome_tab", Modifier.padding(horizontal = 16.dp))
                 val positionKey = "${if (root) "home" else "route"}:${account.revision}:${state.page.key}"
                 val grid = remember(positionKey) { vm.position(positionKey).let { LazyGridState(it.index, it.offset) } }
@@ -141,8 +147,10 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
                 val entriesAsRows = state.page.kind in setOf("artists", "playlists")
                 val songKeys = remember(shownSongs) { playlistSongKeys(shownSongs) }
                 val canPlay = playback.mode.acceptsPlaybackSelection
+                val isHome = !settings && !vm.nested && state.page.kind == "home"
                 Box(Modifier.weight(1f).clipToBounds().nestedScroll(motion)) {
-                    LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize().playlistPullSurface(motion).testTag("navidrome_grid").springChain(chain), state = grid,
+                    if (isHome) NavidromeHomeFeed(home, vm, play, canPlay)
+                    else LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize().playlistPullSurface(motion).testTag("navidrome_grid").springChain(chain), state = grid,
                         contentPadding = musicScrollPadding(PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(if (entriesAsRows) 4.dp else 12.dp)) {
                         // The chain moves a whole grid row; full-span items own a row of their own.
@@ -169,17 +177,6 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
                         if (vm.nested && state.page.kind != "search") {
                             val heroRow = takeFullRow()
                             item("hero", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.springChainItem(chain, heroRow)) { NavDetailHero(state) } }
-                        }
-                        if (!vm.nested && !songDetail) {
-                            val shuffleRow = takeFullRow()
-                            item("shuffle", span = { GridItemSpan(maxLineSpan) }) {
-                                Box(Modifier.springChainItem(chain, shuffleRow)) {
-                                    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        GlassActionButton("随机播放", { vm.shufflePlay { songs -> play(songs.shuffled(), 0) } }, Modifier.testTag("navidrome_shuffle_all"), primary = true, enabled = canPlay, fillWidth = false)
-                                        Column(Modifier.weight(1f).padding(start = 14.dp)) { Text("随机播放", fontSize = 18.sp, fontWeight = FontWeight.SemiBold); NavHint("从曲库随机选歌") }
-                                    }
-                                }
-                            }
                         }
                         if (state.page.kind == "playlists") {
                             val createRow = takeFullRow()
@@ -336,6 +333,9 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 @Composable internal fun NavHint(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, fontSize = 12.sp, color = COUITheme.colorScheme.labelPrimary.copy(alpha = .55f), maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
+@Composable internal fun NavHomeSectionHeader(title: String) {
+    Text(title, Modifier.fillMaxWidth(), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = COUITheme.colorScheme.labelPrimary)
+}
 @Composable private fun NavEntryRow(entry: NavidromeEntry, open: () -> Unit) {
     Row(Modifier.elasticRootComponent().fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = open).testTag("navidrome_entry_${entry.id}").padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (entry.cover.isNotBlank()) MusicCover(entry.cover, Modifier.size(52.dp), cornerRadius = 12.dp)
@@ -365,6 +365,30 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
             val summary = state.page.subtitle.ifBlank { state.songs.firstOrNull()?.artists.orEmpty() }
             if (summary.isNotBlank()) NavHint(summary)
             if (state.loaded) NavHint(if (state.page.kind == "artist") "${state.entries.size} 张专辑" else playlistDurationLabel(state.songs))
+        }
+    }
+}
+
+@Composable private fun NavidromeHomeFeed(home: NavidromeHome?, vm: NavidromeViewModel, play: (List<Song>, Int) -> Unit, canPlay: Boolean) {
+    val open: (NavidromeEntry) -> Unit = { vm.open("album", it) }
+    val playAlbum: (NavidromeEntry) -> Unit = { vm.playAlbum(it) { songs -> play(songs, 0) } }
+    LazyColumn(Modifier.fillMaxSize().testTag("navidrome_home"),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        item("mix") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassActionButton("曲目混播", { vm.shufflePlay { songs -> play(songs.shuffled(), 0) } }, Modifier.weight(1f).testTag("navidrome_shuffle_all"), enabled = canPlay)
+                GlassActionButton("专辑混播", { vm.albumShufflePlay { songs -> play(songs.shuffled(), 0) } }, Modifier.weight(1f).testTag("navidrome_album_shuffle"), enabled = canPlay)
+            }
+        }
+        if (home == null) {
+            item("loading") { LoadingSongList(3) }
+        } else {
+            item("continue") { ContinueListeningSection(home.recentAlbums.firstOrNull(), open, playAlbum) }
+            item("resume") { ResumeAlbumsSection(home.frequentAlbums, open, playAlbum) }
+            item("recent") { RecentAlbumsSection(home.newestAlbums, open, playAlbum) }
+            item("last") { LastPlayedAlbumsSection(home.recentAlbums, open, playAlbum) }
+            item("top") { TopSongsSection(home.frequentSongs, play) }
         }
     }
 }

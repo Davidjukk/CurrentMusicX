@@ -21,6 +21,10 @@ data class NavidromeAccount(val server: String = "", val username: String = "", 
 data class NavidromeEntry(val id: String, val name: String, val subtitle: String = "", val cover: String = "",
     val count: Int = 0, val owned: Boolean = false)
 data class NavidromeSearch(val songs: List<Song>, val albums: List<NavidromeEntry>, val artists: List<NavidromeEntry>, val more: Boolean)
+/** Aggregated data for the Navidrome library home feed (album/song highlights). */
+data class NavidromeHome(val recentAlbums: List<NavidromeEntry> = emptyList(),
+    val frequentAlbums: List<NavidromeEntry> = emptyList(), val newestAlbums: List<NavidromeEntry> = emptyList(),
+    val frequentSongs: List<Song> = emptyList())
 
 class NavidromeRepository(private val vault: TokenStore, scope: CoroutineScope) {
     @Volatile private var account: NavidromeAccess? = null
@@ -133,6 +137,15 @@ class NavidromeRepository(private val vault: TokenStore, scope: CoroutineScope) 
     suspend fun randomSongs(size: Int = 50): List<Song> {
         val access = client.current()
         return client.request("getRandomSongs", listOf("size" to "$size"), access)["randomSongs"]?.jsonObject?.objects("song").orEmpty().map { song(it, access) }
+    }
+    /** Parallel fetch of the home-feed highlights: recent/frequent/newest albums and top songs. */
+    suspend fun home(): NavidromeHome = coroutineScope {
+        val recent = async { albums(type = "recent").take(12) }
+        val frequent = async { albums(type = "frequent").take(12) }
+        val newest = async { albums(type = "newest").take(12) }
+        val frequentAlbums = frequent.await()
+        val songs = frequentAlbums.take(4).map { album(it.id) }.flatten().distinctBy { it.id }.take(30)
+        NavidromeHome(recent.await(), frequentAlbums, newest.await(), songs)
     }
     suspend fun search(query: String, offset: Int = 0): NavidromeSearch {
         val access = client.current()

@@ -18,7 +18,9 @@ class NavidromeViewModel(val container: AppContainer) : ViewModel() {
     val message = MutableStateFlow<String?>(null)
     val actionError = MutableStateFlow<String?>(null)
     val query = MutableStateFlow("")
+    val home = MutableStateFlow<NavidromeHome?>(null)
     private var load: Job? = null
+    private var homeLoad: Job? = null
     private var libraryRefreshPending = false
     init { viewModelScope.launch {
         repository.ready.await()
@@ -132,6 +134,38 @@ class NavidromeViewModel(val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             when (val result = appResult { repository.randomSongs(50) }) {
                 is AppResult.Success -> if (result.value.isEmpty()) message.value = "曲库中还没有歌曲" else onPlay(result.value)
+                is AppResult.Failure -> message.value = result.message
+            }
+        }
+    }
+    /** Shuffle the whole library: pick a random album and play it shuffled. */
+    fun albumShufflePlay(onPlay: (List<Song>) -> Unit) {
+        if (!account.value.configured) return
+        viewModelScope.launch {
+            when (val result = appResult {
+                val album = repository.albums(type = "random").firstOrNull() ?: return@appResult emptyList()
+                repository.album(album.id)
+            }) {
+                is AppResult.Success -> if (result.value.isEmpty()) message.value = "曲库中还没有专辑" else onPlay(result.value.shuffled())
+                is AppResult.Failure -> message.value = result.message
+            }
+        }
+    }
+    /** Load the home-feed highlights (recent/frequent/newest albums, top songs). */
+    fun refreshHome() {
+        if (!account.value.configured) { home.value = null; return }
+        homeLoad?.cancel()
+        homeLoad = viewModelScope.launch {
+            when (val result = appResult { repository.home() }) {
+                is AppResult.Success -> home.value = result.value
+                is AppResult.Failure -> { /* keep previous highlights; home shows empty on first failure */ }
+            }
+        }
+    }
+    fun playAlbum(entry: NavidromeEntry, onPlay: (List<Song>) -> Unit) {
+        viewModelScope.launch {
+            when (val result = appResult { repository.album(entry.id) }) {
+                is AppResult.Success -> if (result.value.isEmpty()) message.value = "这张专辑还没有歌曲" else onPlay(result.value)
                 is AppResult.Failure -> message.value = result.message
             }
         }
