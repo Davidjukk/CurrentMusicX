@@ -127,6 +127,15 @@ class NavidromeViewModel(val container: AppContainer) : ViewModel() {
         }
         container.playerController.add(song, next); message.value = if (next) "已设为下一首" else "已加入播放队列"
     }
+    fun shufflePlay(onPlay: (List<Song>) -> Unit) {
+        if (!account.value.configured) return
+        viewModelScope.launch {
+            when (val result = appResult { repository.randomSongs(50) }) {
+                is AppResult.Success -> if (result.value.isEmpty()) message.value = "曲库中还没有歌曲" else onPlay(result.value)
+                is AppResult.Failure -> message.value = result.message
+            }
+        }
+    }
     fun create(name: String, done: (Boolean) -> Unit = {}) = action("歌单已创建", { repository.create(name) }, done)
     fun rename(page: NavidromePage, name: String, done: (Boolean) -> Unit = {}) = action("歌单已重命名", {
         repository.rename(page.id, name); browser.rename(page, name.trim())

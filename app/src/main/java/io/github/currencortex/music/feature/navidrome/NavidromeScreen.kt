@@ -170,6 +170,17 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
                             val heroRow = takeFullRow()
                             item("hero", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.springChainItem(chain, heroRow)) { NavDetailHero(state) } }
                         }
+                        if (!vm.nested && !songDetail) {
+                            val shuffleRow = takeFullRow()
+                            item("shuffle", span = { GridItemSpan(maxLineSpan) }) {
+                                Box(Modifier.springChainItem(chain, shuffleRow)) {
+                                    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        GlassActionButton("随机播放", { vm.shufflePlay { songs -> play(songs.shuffled(), 0) } }, Modifier.testTag("navidrome_shuffle_all"), primary = true, enabled = canPlay, fillWidth = false)
+                                        Column(Modifier.weight(1f).padding(start = 14.dp)) { Text("随机播放", fontSize = 18.sp, fontWeight = FontWeight.SemiBold); NavHint("从曲库随机选歌") }
+                                    }
+                                }
+                            }
+                        }
                         if (state.page.kind == "playlists") {
                             val createRow = takeFullRow()
                             item("create", span = { GridItemSpan(maxLineSpan) }) {

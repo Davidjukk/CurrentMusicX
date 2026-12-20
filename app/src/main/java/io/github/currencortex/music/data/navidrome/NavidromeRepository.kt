@@ -130,6 +130,10 @@ class NavidromeRepository(private val vault: TokenStore, scope: CoroutineScope) 
         val access = client.current()
         return client.request("getStarred2", expected = access)["starred2"]?.jsonObject?.objects("song").orEmpty().map { song(it, access) }
     }
+    suspend fun randomSongs(size: Int = 50): List<Song> {
+        val access = client.current()
+        return client.request("getRandomSongs", listOf("size" to "$size"), access)["randomSongs"]?.jsonObject?.objects("song").orEmpty().map { song(it, access) }
+    }
     suspend fun search(query: String, offset: Int = 0): NavidromeSearch {
         val access = client.current()
         val result = client.request("search3", listOf("query" to query, "songCount" to "40", "songOffset" to "$offset",
